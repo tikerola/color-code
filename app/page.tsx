@@ -3,10 +3,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ManualChordsSection } from "../components/ManualChordsSection";
 import { MelodiesSection } from "../components/MelodiesSection";
 import { HelpModal } from "../components/HelpModal";
+import { PasteSongModal } from "../components/PasteSongModal";
 import { createMelody } from "../lib/services/melody";
 import { defaultSectionLabel } from "../lib/services/sections";
 import {
-  SONG_DATA_VERSION, loadAutosave, readSongFromPdf, saveAutosave, type SongData,
+  SONG_DATA_VERSION, loadAutosave, parseSongData, readSongFromPdf, saveAutosave, type SongData,
 } from "../lib/services/song-file";
 import type { ChordSection, Melody } from "../lib/types";
 
@@ -60,6 +61,14 @@ export default function HomePage() {
     setImportError(null);
   }
 
+  /** Replace the current song, asking first if it has content. Returns false if cancelled. */
+  function importSong(song: SongData, fallbackName = "kappale"): boolean {
+    if (hasContent && !window.confirm(`Avataanko "${song.title || fallbackName}"? Nykyinen kappale korvataan.`)) return false;
+    applySong(song);
+    setImportError(null);
+    return true;
+  }
+
   async function handleImport(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = ""; // allow choosing the same file again
@@ -67,11 +76,11 @@ export default function HomePage() {
     setImportError(null);
     setImporting(true);
     try {
-      const song = await readSongFromPdf(file);
-      if (hasContent && !window.confirm(`Avataanko "${song.title || file.name}"? Nykyinen kappale korvataan.`)) return;
-      applySong(song);
+      const isJson = file.name.toLowerCase().endsWith(".json") || file.type === "application/json";
+      const song = isJson ? parseSongData(await file.text()) : await readSongFromPdf(file);
+      importSong(song, file.name);
     } catch (err) {
-      setImportError(err instanceof Error ? err.message : "PDF:n avaaminen epäonnistui.");
+      setImportError(err instanceof Error ? err.message : "Tiedoston avaaminen epäonnistui.");
     } finally {
       setImporting(false);
     }
@@ -100,11 +109,12 @@ export default function HomePage() {
             <button
               onClick={() => fileInputRef.current?.click()}
               disabled={importing}
-              title="Avaa tällä sovelluksella ladattu PDF ja jatka kappaleen muokkausta"
+              title="Avaa tällä sovelluksella ladattu PDF (tai kappaleen JSON-tiedosto) ja jatka muokkausta"
               className="text-sm font-semibold text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 disabled:opacity-50 rounded-lg px-3 py-2 transition-colors"
             >
               {importing ? "Avataan…" : "Avaa PDF"}
             </button>
+            <PasteSongModal onImport={(song) => importSong(song)} />
             <button
               onClick={newSong}
               title="Tyhjennä kaikki ja aloita uusi kappale"
@@ -112,14 +122,14 @@ export default function HomePage() {
             >
               Uusi kappale
             </button>
-            <input ref={fileInputRef} type="file" accept="application/pdf,.pdf" onChange={handleImport} className="hidden" />
+            <input ref={fileInputRef} type="file" accept="application/pdf,.pdf,application/json,.json" onChange={handleImport} className="hidden" />
             <HelpModal />
           </div>
         </header>
 
         {importError && (
           <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-5 py-4 flex items-start justify-between gap-4">
-            <span><strong>PDF:n avaaminen epäonnistui: </strong>{importError}</span>
+            <span><strong>Tiedoston avaaminen epäonnistui: </strong>{importError}</span>
             <button onClick={() => setImportError(null)} aria-label="Sulje" className="text-red-400 hover:text-red-600">×</button>
           </div>
         )}

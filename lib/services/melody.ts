@@ -66,7 +66,7 @@ export const INSTRUMENT_LABEL: Record<MelodyInstrument, string> = {
 };
 
 /** Playable position for a pitch, closest to `preferFret` (ties → lower fret). */
-function findPosition(instrument: "guitar" | "ukulele", midi: number, preferFret: number): FretPosition | undefined {
+export function findPosition(instrument: "guitar" | "ukulele", midi: number, preferFret: number): FretPosition | undefined {
   let best: FretPosition | undefined;
   let bestDist = Infinity;
   STRING_DEFS[instrument].forEach((s, string) => {

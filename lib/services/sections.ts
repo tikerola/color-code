@@ -7,6 +7,26 @@ export function defaultSectionLabel(index: number): string {
   return "Ei määritelty";
 }
 
+/** Normalise a chord name: root uppercase (H → B), accidental kept, quality lowercase ("AM" → "Am"). */
+export function normalizeChordName(token: string): string | null {
+  const m = token.trim().match(/^([A-Ha-h])([#b]?)(.*)$/);
+  if (!m) return null;
+  const [, letter, accidental, rest] = m;
+  const root = letter.toUpperCase() === "H" ? "B" : letter.toUpperCase();
+  // Slash chord: the bass note after "/" is a note name, not part of the quality ("C/G")
+  const [quality, bass] = rest.split("/");
+  const bassNote = bass !== undefined ? normalizeChordName(bass) : null;
+  return root + accidental + quality.toLowerCase() + (bassNote ? `/${bassNote}` : "");
+}
+
+/** Split typed chord text ("C Am | F, G") into normalised chord names. */
+export function parseChordInput(raw: string): string[] {
+  return raw
+    .split(/[\s,;|]+/)
+    .map(normalizeChordName)
+    .filter((c): c is string => c !== null);
+}
+
 export function uniqueChords(sections: ChordSection[]): string[] {
   return [...new Set(sections.flatMap((s) => s.sequence))];
 }

@@ -33,6 +33,10 @@ const SECTIONS = [
         heading: "Tallennus ja PDF:n avaaminen",
         text: "Työsi tallentuu automaattisesti selaimeen, joten sivun päivittäminen ei hävitä keskeneräistä kappaletta. Ladattuun PDF:ään tallentuvat myös kappaleen muokattavat tiedot: avaa PDF sivun yläreunan Avaa PDF -painikkeella jatkaaksesi muokkausta. Uusi kappale -painike tyhjentää kaiken.",
       },
+      {
+        heading: "Kappale tekoälyltä",
+        text: "Liitä kappale -painikkeesta saat ohjeen, jonka voit antaa tekoälylle (esim. ChatGPT, Claude tai Gemini). Pyydä tekoälyltä kappale ja liitä sen vastaus samaan ikkunaan. Kappale avautuu muokattavaksi: tarkista soinnut ja melodiat ennen PDF:n lataamista, sillä tekoäly voi erehtyä.",
+      },
     ],
   },
   {

@@ -4,23 +4,10 @@ import { ChordSheet } from "./ChordSheet";
 import { getChordColor } from "../lib/services/chord-colors";
 import { applyTransposition } from "../lib/services/transpose";
 import { transposeMelody } from "../lib/services/melody";
-import { buildDiagrams, defaultSectionLabel, uniqueChords } from "../lib/services/sections";
+import { buildDiagrams, defaultSectionLabel, parseChordInput, uniqueChords } from "../lib/services/sections";
 import { generatePdfBlob } from "../lib/services/pdf-generator";
 import { embedSongInPdf, type SongData } from "../lib/services/song-file";
 import type { ChordSection, Melody, PreviewResponse } from "../lib/types";
-
-function parseChordInput(raw: string): string[] {
-  return raw
-    .split(/[\s,;|]+/)
-    .map((t) => t.trim())
-    .filter((t) => /^[A-Ha-h]/.test(t))
-    .map((t) => {
-      // Root letter uppercase, accidental kept, quality lowercase: "AM" / "am" → "Am"
-      const [, letter, accidental, quality] = t.match(/^([A-Ha-h])([#b]?)(.*)$/)!;
-      const root = letter.toUpperCase() === "H" ? "B" : letter.toUpperCase();
-      return root + accidental + quality.toLowerCase();
-    });
-}
 
 function buildChordData(title: string, subtitle: string, sections: ChordSection[]): PreviewResponse {
   const unique = uniqueChords(sections);
