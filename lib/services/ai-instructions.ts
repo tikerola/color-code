@@ -24,6 +24,7 @@ MUOTO
 OSAT ("sections")
 - Jokainen osa on kappaleen jakso (intro, säkeistö, kertosäe, C-osa…) omana rivinään. "label" on osan nimi.
 - "chords": soinnut järjestyksessä välilyönnein eroteltuna. Kirjoita: C, Am, F#m, Bb, G7, Am7, Cmaj7, Dsus4, C/G. H-säveltä voi merkitä H tai B (sama asia); alennettu b-sävel kirjoitetaan Bb.
+- Jos sama sointukierto toistuu osan aikana useamman kerran (esim. säkeistössä C Am F G neljästi), kirjoita kierto vain kerran: "C Am F G". Älä toista sitä.
 - "instruments": mitkä sointukaaviot osan alle tulostetaan: "guitar", "ukulele", "piano", "bass". Voi olla tyhjä lista.
 - Anna jokaiselle osalle lyhyt "id" (s1, s2…), jolla melodiat viittaavat osaan.
 
@@ -31,6 +32,7 @@ MELODIAT ("melodies")
 - Jokainen melodia soitetaan yhdellä soittimella: "instrument" on "piano", "guitar" tai "ukulele".
 - "section": sen osan id, jonka alle melodia tulostetaan. null = melodia tulostetaan loppuun, ja silloin sille annetaan "name".
 - Samalla osalla voi olla useita melodioita eri soittimille.
+- Melodia kirjoitetaan koko osan mittaisena, vaikka osan sointukierto on kirjoitettu vain kerran. Esimerkiksi jos säkeistön kierto C Am F G soitetaan neljästi, melodiaan tulee kaikkien neljän kierron sävelet.
 - "items" on lista, jonka alkiot ovat:
   - sävel tieteellisellä oktaavimerkinnällä: "C4" on keski-C, "E4", "F#4", "Bb3", "G5". Käytä aina oktaavinumeroa.
   - "|" = tahtiviiva
