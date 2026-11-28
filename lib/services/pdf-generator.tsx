@@ -11,6 +11,7 @@ import type { Chord, ChordDiagram, Melody, Progression, Song } from "../types";
 import { getNoteColor } from "./chord-colors";
 import { defaultSectionLabel, findDiagram } from "./sections";
 import { STRING_DEFS, TAB_LINE_ORDER, buildRows, isFretted, melodyDisplayName, noteLabel } from "./melody";
+import type { MelodyRowItem } from "./melody";
 
 const COL_GAP = 10;
 const PAGE_PAD = 24;
@@ -77,36 +78,109 @@ function pianoNoteDataUri(letter: string, octave: number): string {
   return svgToDataUri(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">${shape}</svg>`);
 }
 
-// ── Melody (figure notes + tab) ────────────────────────────────────────────────
+// ── Melody: figure notes (piano) or tablature only (guitar / ukulele) ─────────
 
 const PDF_NOTE_W = 26;
 const PDF_BAR_W = 10;
 const PDF_TOP_H = 36;
-const PDF_TAB_LINE_H = 7;
+const PDF_TAB_NOTE_W = 18;
+const PDF_TAB_LINE_H = 9;
 
-function PdfTabSegment({ instrument, width, fret, line, barline }: {
+function PdfTabSegment({ instrument, width, fret, line, barline, label }: {
   instrument: "guitar" | "ukulele";
   width: number;
   fret?: number;
   line?: number;
   barline?: boolean;
+  /** Text centred on the staff, e.g. a repeat mark */
+  label?: string;
 }) {
   const lines = TAB_LINE_ORDER[instrument].length;
-  const h = lines * PDF_TAB_LINE_H;
+  const L = PDF_TAB_LINE_H;
+  const h = lines * L;
   return (
     <View style={{ width, height: h, position: "relative" }}>
       {Array.from({ length: lines }, (_, i) => (
-        <View key={i} style={{ position: "absolute", left: 0, right: 0, top: i * PDF_TAB_LINE_H + PDF_TAB_LINE_H / 2, height: 0.5, backgroundColor: "#aaa" }} />
+        <View key={i} style={{ position: "absolute", left: 0, right: 0, top: i * L + L / 2, height: 0.5, backgroundColor: "#999" }} />
       ))}
       {barline && (
-        <View style={{ position: "absolute", left: width / 2 - 0.75, width: 1.5, top: PDF_TAB_LINE_H / 2, height: h - PDF_TAB_LINE_H, backgroundColor: "#888" }} />
+        <View style={{ position: "absolute", left: width / 2 - 0.75, width: 1.5, top: L / 2, height: h - L, backgroundColor: "#666" }} />
       )}
+      {/* No fixed text-box heights: react-pdf drops text that does not fit its box */}
       {fret !== undefined && line !== undefined && line >= 0 && (
-        // No fixed height here: react-pdf drops text that does not fit its box
-        <View style={{ position: "absolute", left: 0, right: 0, top: line * PDF_TAB_LINE_H + PDF_TAB_LINE_H / 2 - 3.5, alignItems: "center" }}>
-          <Text style={{ fontSize: 7, lineHeight: 1, fontWeight: "bold", color: "#222", backgroundColor: "#fff", paddingHorizontal: 1 }}>{fret}</Text>
+        <View style={{ position: "absolute", left: 0, right: 0, top: line * L + L / 2 - 4.25, alignItems: "center" }}>
+          <Text style={{ fontSize: 8.5, lineHeight: 1, fontWeight: "bold", color: "#111", backgroundColor: "#fff", paddingHorizontal: 1 }}>{fret}</Text>
         </View>
       )}
+      {label && (
+        <View style={{ position: "absolute", left: 0, right: 0, top: h / 2 - 4, alignItems: "center" }}>
+          <Text style={{ fontSize: 8, lineHeight: 1, color: "#555", backgroundColor: "#fff", paddingHorizontal: 1 }}>{label}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function TabRowPdf({ items, instrument }: { items: MelodyRowItem[]; instrument: "guitar" | "ukulele" }) {
+  const order = TAB_LINE_ORDER[instrument];
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", marginBottom: 8, rowGap: 8 }}>
+      <View style={{ width: 9 }}>
+        {order.map((si) => (
+          <View key={si} style={{ height: PDF_TAB_LINE_H, justifyContent: "center" }}>
+            <Text style={{ fontSize: 6, color: "#888" }}>{STRING_DEFS[instrument][si].name}</Text>
+          </View>
+        ))}
+      </View>
+      {items.map((item, idx) => {
+        if (item.kind === "note") {
+          return (
+            <PdfTabSegment
+              key={idx}
+              instrument={instrument}
+              width={PDF_TAB_NOTE_W}
+              fret={item.position?.fret}
+              line={item.position ? order.indexOf(item.position.string) : undefined}
+            />
+          );
+        }
+        if (item.kind === "barline") {
+          return <PdfTabSegment key={idx} instrument={instrument} width={PDF_BAR_W} barline />;
+        }
+        return <PdfTabSegment key={idx} instrument={instrument} width={PDF_TAB_NOTE_W + 4} label={`×${item.count}`} />;
+      })}
+    </View>
+  );
+}
+
+function FigureRowPdf({ items }: { items: MelodyRowItem[] }) {
+  return (
+    <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", marginBottom: 6, rowGap: 6 }}>
+      {items.map((item, idx) => {
+        if (item.kind === "note") {
+          const color = getNoteColor(item.letter);
+          return (
+            <View key={idx} style={{ width: PDF_NOTE_W, height: PDF_TOP_H, alignItems: "center", justifyContent: "center" }}>
+              <Image src={pianoNoteDataUri(item.letter, item.octave)} style={{ width: 20, height: 20 }} />
+              <Text style={{ fontSize: 9, color, fontWeight: "bold", marginTop: 1 }}>{noteLabel(item.letter, item.octave)}</Text>
+            </View>
+          );
+        }
+        if (item.kind === "barline") {
+          return (
+            <View key={idx} style={{ width: PDF_BAR_W, height: PDF_TOP_H, alignItems: "center", justifyContent: "center" }}>
+              <View style={{ width: 1.5, height: 26, backgroundColor: "#888" }} />
+            </View>
+          );
+        }
+        return (
+          <View key={idx} style={{ width: PDF_NOTE_W, height: PDF_TOP_H, alignItems: "center", justifyContent: "center" }}>
+            <View style={{ borderWidth: 0.5, borderColor: "#ccc", borderRadius: 3, paddingHorizontal: 3, paddingVertical: 2 }}>
+              <Text style={{ fontSize: 8, color: "#666" }}>×{item.count}</Text>
+            </View>
+          </View>
+        );
+      })}
     </View>
   );
 }
@@ -115,11 +189,10 @@ function MelodyPdf({ melody, title }: { melody: Melody; title: string }) {
   const rows = buildRows(melody.items);
   if (rows.length === 0) return null;
   const tab = isFretted(melody.instrument) ? melody.instrument : null;
-  const order = tab ? TAB_LINE_ORDER[tab] : [];
 
   return (
     <View style={{ marginBottom: 4 }}>
-      <View style={styles.sectionHeaderWrap} minPresenceAhead={70}>
+      <View style={styles.sectionHeaderWrap} minPresenceAhead={60}>
         <Text style={styles.sectionHeaderText}>{title}</Text>
       </View>
       {rows.map((row, rowIdx) => (
@@ -130,59 +203,9 @@ function MelodyPdf({ melody, title }: { melody: Melody; title: string }) {
               <Text style={{ fontSize: 8, fontWeight: "bold", color: "#555" }}>{row.label}</Text>
             </View>
           )}
-          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "flex-start", marginBottom: 6, rowGap: 6 }}>
-            {tab && row.items.length > 0 && (
-              <View style={{ width: 8 }}>
-                <View style={{ height: PDF_TOP_H }} />
-                {order.map((si) => (
-                  <View key={si} style={{ height: PDF_TAB_LINE_H, justifyContent: "center" }}>
-                    <Text style={{ fontSize: 5, color: "#999" }}>{STRING_DEFS[tab][si].name}</Text>
-                  </View>
-                ))}
-              </View>
-            )}
-            {row.items.map((item, idx) => {
-              if (item.kind === "note") {
-                const color = getNoteColor(item.letter);
-                return (
-                  <View key={idx} style={{ width: PDF_NOTE_W }}>
-                    <View style={{ height: PDF_TOP_H, alignItems: "center", justifyContent: "center" }}>
-                      <Image src={pianoNoteDataUri(item.letter, item.octave)} style={{ width: 20, height: 20 }} />
-                      <Text style={{ fontSize: 9, color, fontWeight: "bold", marginTop: 1 }}>{noteLabel(item.letter, item.octave)}</Text>
-                    </View>
-                    {tab && (
-                      <PdfTabSegment
-                        instrument={tab}
-                        width={PDF_NOTE_W}
-                        fret={item.position?.fret}
-                        line={item.position ? order.indexOf(item.position.string) : undefined}
-                      />
-                    )}
-                  </View>
-                );
-              }
-              if (item.kind === "barline") {
-                return (
-                  <View key={idx} style={{ width: PDF_BAR_W }}>
-                    <View style={{ height: PDF_TOP_H, alignItems: "center", justifyContent: "center" }}>
-                      <View style={{ width: 1.5, height: 26, backgroundColor: "#888" }} />
-                    </View>
-                    {tab && <PdfTabSegment instrument={tab} width={PDF_BAR_W} barline />}
-                  </View>
-                );
-              }
-              return (
-                <View key={idx} style={{ width: PDF_NOTE_W }}>
-                  <View style={{ height: PDF_TOP_H, alignItems: "center", justifyContent: "center" }}>
-                    <View style={{ borderWidth: 0.5, borderColor: "#ccc", borderRadius: 3, paddingHorizontal: 3, paddingVertical: 2 }}>
-                      <Text style={{ fontSize: 8, color: "#666" }}>×{item.count}</Text>
-                    </View>
-                  </View>
-                  {tab && <PdfTabSegment instrument={tab} width={PDF_NOTE_W} />}
-                </View>
-              );
-            })}
-          </View>
+          {row.items.length > 0 && (tab
+            ? <TabRowPdf items={row.items} instrument={tab} />
+            : <FigureRowPdf items={row.items} />)}
         </View>
       ))}
     </View>
