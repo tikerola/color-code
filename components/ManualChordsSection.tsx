@@ -2,10 +2,11 @@
 import { useMemo, useState } from "react";
 import { ChordSheet } from "./ChordSheet";
 import { getChordColor } from "../lib/services/chord-colors";
-import { applyTransposition, transposePianoNotes } from "../lib/services/transpose";
+import { applyTransposition } from "../lib/services/transpose";
+import { transposeMelody } from "../lib/services/melody";
 import { buildDiagrams, defaultSectionLabel, uniqueChords } from "../lib/services/sections";
 import { generatePdfBlob } from "../lib/services/pdf-generator";
-import type { ChordSection, PreviewResponse, PianoSeqItem } from "../lib/types";
+import type { ChordSection, Melody, PreviewResponse } from "../lib/types";
 
 function parseChordInput(raw: string): string[] {
   return raw
@@ -37,18 +38,22 @@ const inputClass =
   "rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500";
 
 interface ManualChordsSectionProps {
-  pianoNotes?: PianoSeqItem[];
+  sections: ChordSection[];
+  onSectionsChange: React.Dispatch<React.SetStateAction<ChordSection[]>>;
+  onSectionRemove: (id: string) => void;
+  melodies: Melody[];
   transpose: number;
   onTransposeChange: (n: number) => void;
 }
 
-export function ManualChordsSection({ pianoNotes, transpose, onTransposeChange }: ManualChordsSectionProps) {
+export function ManualChordsSection({
+  sections, onSectionsChange: setSections, onSectionRemove, melodies, transpose, onTransposeChange,
+}: ManualChordsSectionProps) {
   const [chordsInput, setChordsInput]     = useState("");
   const [titleInput, setTitleInput]       = useState("");
   const [subtitleInput, setSubtitleInput] = useState("");
   const [title, setTitle]                 = useState("");
   const [subtitle, setSubtitle]           = useState("");
-  const [sections, setSections]           = useState<ChordSection[]>([]);
   const [downloading, setDownloading]     = useState(false);
   const [error, setError]                 = useState<string | null>(null);
 
@@ -80,9 +85,8 @@ export function ManualChordsSection({ pianoNotes, transpose, onTransposeChange }
   }
 
   function removeSection(id: string) {
-    const remaining = sections.filter((s) => s.id !== id);
-    setSections(remaining);
-    if (remaining.length === 0) {
+    onSectionRemove(id);
+    if (sections.length === 1) {
       // Back to the initial state: a fresh song
       setTitle("");
       setSubtitle("");
@@ -97,7 +101,7 @@ export function ManualChordsSection({ pianoNotes, transpose, onTransposeChange }
     setError(null);
     try {
       const transposed = applyTransposition(data, transpose);
-      const blob = await generatePdfBlob({ ...transposed, pianoNotes: transposePianoNotes(pianoNotes ?? [], transpose) });
+      const blob = await generatePdfBlob({ ...transposed, melodies: melodies.map((m) => transposeMelody(m, transpose)) });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `${title.replace(/[^a-zA-Z0-9_\- ]/g, "").trim() || "chord-sheet"}.pdf`;

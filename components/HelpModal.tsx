@@ -27,7 +27,7 @@ const SECTIONS = [
       },
       {
         heading: "PDF:n lataaminen",
-        text: "Paina Lataa PDF -painiketta ladataksesi valmiin sointukortin. PDF sisältää kaikki valitut instrumenttikaaviot sekä kuvionuottimelodia-osion.",
+        text: "Paina Lataa PDF -painiketta ladataksesi valmiin sointukortin. PDF sisältää jokaisen osan soinnut ja valitut instrumenttikaaviot, osaan liitetyt melodiat sekä loppuun jätetyt melodiat.",
       },
     ],
   },
@@ -39,8 +39,16 @@ const SECTIONS = [
         text: "Nauhoitus-painike näyttää tilan. Kun Nauhoitus päällä on aktiivinen (punainen), kaikki kosketukset tallentuvat nuottisarjaan. Nauhoitus pois -tilassa voit soittaa vapaasti ilman tallennusta.",
       },
       {
-        heading: "Syöttötavat",
-        text: "Voit syöttää nuotteja kolmella tavalla: Piano (c–c2-alue), Kitara (kaikki kuusi kieltä) ja Ukulele (GCEA-viritys). Vaihda tapa yläpalkista.",
+        heading: "Useat melodiat",
+        text: "Luo uusia melodioita + Uusi melodia -painikkeella ja vaihda niiden välillä välilehdistä. Liitä-valinnalla melodia tulostuu PDF:ssä valitun sointukortin osan alle, ja se saa nimensä osasta (esim. Säkeistö · Kitara). Loppuun jätetyn melodian voi nimetä itse.",
+      },
+      {
+        heading: "Soitin",
+        text: "Valitse melodialle soitin: Piano (c–c2-alue), Kitara (kaikki kuusi kieltä) tai Ukulele (GCEA-viritys). Soitin lukittuu, kun melodiaan on nauhoitettu ensimmäinen nuotti. Jos haluat saman melodian toisella soittimella, luo sille uusi melodia.",
+      },
+      {
+        heading: "Tabulatuuri",
+        text: "Kitaralla tai ukulelella nauhoitetun melodian alle tulee tabulatuuri, joka näyttää kielen ja nauhan, jota nauhoitettaessa painettiin. Transponoitaessa nauhanumerot siirtyvät mukana.",
       },
       {
         heading: "Kuvionuottisymbolit",
@@ -60,7 +68,7 @@ const SECTIONS = [
       },
       {
         heading: "Otsikot",
-        text: "Lisää osioiden nimiä (esim. Intro, Säkeistö) kirjoittamalla teksti Otsikko-kenttään ja painamalla Lisää otsikko. Otsikko aloittaa uuden rivin nuottisarjaan.",
+        text: "Lisää melodian sisälle otsikoita (esim. Intro) kirjoittamalla teksti Otsikko-kenttään ja painamalla Lisää otsikko. Otsikko aloittaa uuden rivin nuottisarjaan.",
       },
       {
         heading: "Tahtiviivat ja toistot",

@@ -60,9 +60,28 @@ export interface ApiError {
   message: string;
 }
 
-export type PianoNoteItem      = { kind: "note";      letter: string; octave: number };
+// Where a note was played on a fretted instrument: string index into the
+// instrument's STRING_DEFS (lib/services/melody.ts) and fret number (0 = open)
+export interface FretPosition { string: number; fret: number }
+
+export type PianoNoteItem      = { kind: "note";      letter: string; octave: number; position?: FretPosition };
 export type PianoBarlineItem   = { kind: "barline" };
 export type PianoRepeatItem    = { kind: "repeat";    count: number };
 export type PianoLineBreakItem = { kind: "linebreak" };
 export type PianoLabelItem     = { kind: "label";     text: string };
 export type PianoSeqItem       = PianoNoteItem | PianoBarlineItem | PianoRepeatItem | PianoLineBreakItem | PianoLabelItem;
+
+export type MelodyInstrument = "piano" | "guitar" | "ukulele";
+
+// Melody items carry a stable uid for editing (select / remove / replace)
+export type MelodyItem = PianoSeqItem & { uid: string };
+
+export interface Melody {
+  id: string;
+  /** Used only when the melody is not attached to a section */
+  name: string;
+  instrument: MelodyInstrument;
+  /** Chord section this melody belongs to; null = printed at the end */
+  sectionId: string | null;
+  items: MelodyItem[];
+}
