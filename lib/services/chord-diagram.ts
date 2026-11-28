@@ -432,14 +432,45 @@ function fallbackGuitarChord(name: string): ChordPosition {
   const root = parseRoot(name);
   const quality = name.slice(root.length);
   const semi = NOTE_ORDER.indexOf(normalizeNote(root));
-  const isMajor = !quality.startsWith("m") || quality.startsWith("maj");
   if (semi < 0) return { frets: [0, 0, 0, 0, 0, 0] };
 
-  // E-shape movable barre: the root sits on the low E string, so the barre
-  // fret is the distance from E (index 4). Fret 0 = the open E/Em shape.
-  const b = (semi - 4 + 12) % 12;
-  const frets = isMajor ? [b, b + 2, b + 2, b + 1, b, b] : [b, b + 2, b + 2, b, b, b];
-  return b === 0 ? { frets } : { frets, barres: [{ fret: b, fromString: 6, toString: 1 }] };
+  const kind =
+    quality.startsWith("maj7") ? "maj7" :
+    quality.startsWith("m7")   ? "m7"   :
+    quality.startsWith("m") && !quality.startsWith("maj") ? "m" :
+    quality.startsWith("7")    ? "7"    : "";
+
+  // Movable barre shapes as offsets from the barre fret (low E → high E; null = muted).
+  // E-shape: root on the low E string. A-shape: root on the A string.
+  const E_SHAPES: Record<string, (number | null)[]> = {
+    "":   [0, 2, 2, 1, 0, 0],
+    m:    [0, 2, 2, 0, 0, 0],
+    "7":  [0, 2, 0, 1, 0, 0],
+    m7:   [0, 2, 0, 0, 0, 0],
+    maj7: [0, null, 1, 1, 0, null],
+  };
+  const A_SHAPES: Record<string, (number | null)[]> = {
+    "":   [null, 0, 2, 2, 2, 0],
+    m:    [null, 0, 2, 2, 1, 0],
+    "7":  [null, 0, 2, 0, 2, 0],
+    m7:   [null, 0, 2, 0, 1, 0],
+    maj7: [null, 0, 2, 1, 2, 0],
+  };
+
+  // Use whichever shape sits lower on the neck
+  const eFret = (semi - 4 + 12) % 12;
+  const aFret = (semi - 9 + 12) % 12;
+  const useA = aFret < eFret;
+  const b = useA ? aFret : eFret;
+  const shape = (useA ? A_SHAPES : E_SHAPES)[kind];
+  const frets = shape.map((o) => (o === null ? -1 : b + o));
+  if (b === 0) return { frets };
+  // Barre covers the strings from the root string to the highest string the shape plays at the barre fret
+  // (no barre if a muted string lies under it, e.g. the E-shape maj7)
+  const first = useA ? 1 : 0;
+  const last = shape.lastIndexOf(0);
+  if (shape.slice(first, last + 1).includes(null)) return { frets };
+  return { frets, barres: [{ fret: b, fromString: 6 - first, toString: 6 - last }] };
 }
 
 function fallbackUkuleleChord(name: string): ChordPosition {
