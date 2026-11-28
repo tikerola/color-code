@@ -5,6 +5,13 @@ import { getNoteColor } from "./chord-colors";
 
 const FRET_ROWS = 5;
 
+// Muted-string mark drawn as lines: the ✕ glyph is missing from the PDF's Helvetica font
+function mutedStringSvg(cx: number, cy: number, r: number): string {
+  const line = (x1: number, y1: number, x2: number, y2: number) =>
+    `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#c00" stroke-width="1.3" stroke-linecap="round"/>`;
+  return line(cx - r, cy - r, cx + r, cy + r) + line(cx - r, cy + r, cx + r, cy - r);
+}
+
 function guitarSvg(chord: string, pos: ChordPosition): string {
   const strings = 6;
   const w = 110, h = 116;
@@ -54,7 +61,7 @@ function guitarSvg(chord: string, pos: ChordPosition): string {
     const fret = pos.frets[s];
     const x = padLeft + s * colW;
     if (fret === -1) {
-      svg += `<text x="${x}" y="${padTop - 4}" text-anchor="middle" font-size="10" fill="#c00" font-family="Helvetica">✕</text>`;
+      svg += mutedStringSvg(x, padTop - 5, 3.5);
     } else if (fret === 0) {
       svg += `<circle cx="${x}" cy="${padTop - 5}" r="4" fill="none" stroke="#555" stroke-width="1.2"/>`;
     } else {
@@ -115,7 +122,7 @@ function ukuleleSvg(chord: string, pos: ChordPosition): string {
     const fret = pos.frets[s];
     const x = padLeft + s * colW;
     if (fret === -1) {
-      svg += `<text x="${x}" y="${padTop - 4}" text-anchor="middle" font-size="9" fill="#c00" font-family="Helvetica">✕</text>`;
+      svg += mutedStringSvg(x, padTop - 5, 3);
     } else if (fret === 0) {
       svg += `<circle cx="${x}" cy="${padTop - 5}" r="4" fill="none" stroke="#555" stroke-width="1.2"/>`;
     } else {
@@ -370,7 +377,7 @@ function bassSvg(pos: ChordPosition): string {
     const fret = pos.frets[s];
     const x = padLeft + s * colW;
     if (fret === -1) {
-      svg += `<text x="${x}" y="${padTop - 4}" text-anchor="middle" font-size="10" fill="#c00" font-family="Helvetica">✕</text>`;
+      svg += mutedStringSvg(x, padTop - 5, 3.5);
     } else if (fret === 0) {
       svg += `<circle cx="${x}" cy="${padTop - 5}" r="4" fill="none" stroke="#555" stroke-width="1.2"/>`;
     } else {

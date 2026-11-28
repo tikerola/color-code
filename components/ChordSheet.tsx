@@ -1,14 +1,17 @@
 "use client";
 import React, { useMemo } from "react";
-import type { PreviewResponse } from "../lib/types";
+import type { ChordSection, PreviewResponse } from "../lib/types";
 import { applyTransposition } from "../lib/services/transpose";
+import { defaultSectionLabel, findDiagram } from "../lib/services/sections";
 
 interface Props {
   data: PreviewResponse;
   transpose: number;
   onTransposeChange: (n: number) => void;
-  activeInstruments: string[];
-  onActiveInstrumentsChange: (v: string[]) => void;
+  onTitleChange: (title: string) => void;
+  onSubtitleChange: (subtitle: string) => void;
+  onSectionChange: (id: string, patch: Partial<ChordSection>) => void;
+  onSectionRemove: (id: string) => void;
   onDownload?: (transpose: number) => void;
   downloading?: boolean;
 }
@@ -17,6 +20,10 @@ interface Props {
 const displayChordName = (n: string) =>
   n.startsWith("B") && n[1] !== "b" ? "H" + n.slice(1) : n;
 
+// Text input that looks like plain text until hovered/focused
+const inlineEditClass =
+  "bg-transparent rounded px-1 -mx-1 border border-transparent hover:border-gray-200 focus:border-blue-400 focus:outline-none";
+
 const ALL_INSTRUMENTS = [
   { key: "guitar",  label: "Kitara"  },
   { key: "ukulele", label: "Ukulele" },
@@ -24,19 +31,11 @@ const ALL_INSTRUMENTS = [
   { key: "bass",    label: "Basso"   },
 ] as const;
 
-export function ChordSheet({ data, transpose, onTransposeChange, activeInstruments, onActiveInstrumentsChange, onDownload, downloading }: Props) {
+export function ChordSheet({
+  data, transpose, onTransposeChange, onTitleChange, onSubtitleChange,
+  onSectionChange, onSectionRemove, onDownload, downloading,
+}: Props) {
   const setTranspose = onTransposeChange;
-  const instruments = activeInstruments
-    .map((key) => ALL_INSTRUMENTS.find((i) => i.key === key))
-    .filter((i): i is typeof ALL_INSTRUMENTS[number] => i !== undefined);
-
-  function toggleInstrument(key: string) {
-    onActiveInstrumentsChange(
-      activeInstruments.includes(key)
-        ? activeInstruments.filter((k) => k !== key)
-        : [...activeInstruments, key]
-    );
-  }
 
   const { song, progression, chords, diagrams } = useMemo(
     () => applyTransposition(data, transpose),
@@ -44,7 +43,9 @@ export function ChordSheet({ data, transpose, onTransposeChange, activeInstrumen
   );
 
   const chordMap = new Map(chords.map((c) => [c.name, c]));
-  const n = progression.sequence.length;
+  // All sections share the same column count so chords line up vertically
+  const n = Math.max(...progression.sections.map((s) => s.sequence.length));
+  const gridTemplateColumns = `8rem repeat(${n}, minmax(80px, 1fr))`;
 
   const transposeLabel = `${transpose > 0 ? "+" : ""}${transpose}`;
 
@@ -52,11 +53,25 @@ export function ChordSheet({ data, transpose, onTransposeChange, activeInstrumen
     <div className="w-full max-w-5xl mx-auto bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
       {/* Song header */}
       <div className="p-6 flex items-start justify-between gap-4 flex-wrap">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-900">{song.title}</h2>
-          {song.subtitle && <p className="text-base text-gray-500 mt-0.5">{song.subtitle}</p>}
-          <p className="text-gray-500 mt-0.5">{song.artist}</p>
-          <p className="text-xs text-gray-400 mt-1 truncate max-w-md">{song.url}</p>
+        <div className="flex-1 min-w-0">
+          <input
+            type="text"
+            value={song.title}
+            onChange={(e) => onTitleChange(e.target.value)}
+            placeholder="Otsikko"
+            title="Muokkaa kappaleen otsikkoa"
+            aria-label="Otsikko"
+            className={`block w-full max-w-md text-2xl font-bold text-gray-900 placeholder-gray-300 ${inlineEditClass}`}
+          />
+          <input
+            type="text"
+            value={song.subtitle ?? ""}
+            onChange={(e) => onSubtitleChange(e.target.value)}
+            placeholder="Alaotsikko / tekijät"
+            title="Muokkaa alaotsikkoa"
+            aria-label="Alaotsikko"
+            className={`block w-full max-w-md text-base text-gray-500 placeholder-gray-300 mt-0.5 ${inlineEditClass}`}
+          />
         </div>
 
         <div className="flex items-center gap-4 flex-wrap">
@@ -103,78 +118,104 @@ export function ChordSheet({ data, transpose, onTransposeChange, activeInstrumen
         </div>
       </div>
 
-      {/* Chord grid */}
-      <div className="border-t border-gray-100 p-6 overflow-x-auto">
-        <div
-          className="grid items-center gap-x-4 gap-y-2"
-          style={{ gridTemplateColumns: `6rem repeat(${n}, minmax(80px, 1fr))` }}
-        >
-          {/* Progression row */}
-          <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide self-center">
-            Sointukierto
-            {progression.repeatCount > 1 && (
-              <span className="block font-normal normal-case text-gray-300">
-                ×{progression.repeatCount}
-              </span>
-            )}
-          </div>
-          {progression.sequence.map((name, i) => {
-            const chord = chordMap.get(name);
-            return (
-              <div
-                key={i}
-                className="rounded-full px-3 py-1 font-bold text-sm text-center text-white shadow-sm"
-                style={{ backgroundColor: chord?.color ?? "#999" }}
-              >
-                {displayChordName(name)}
-              </div>
-            );
-          })}
+      {/* Sections */}
+      {progression.sections.map((section, sectionIdx) => {
+        const fallbackLabel = defaultSectionLabel(sectionIdx);
+        const padding = Array.from({ length: n - section.sequence.length }, (_, i) => <div key={`pad-${i}`} />);
+        const instruments = section.instruments
+          .map((key) => ALL_INSTRUMENTS.find((inst) => inst.key === key))
+          .filter((inst): inst is typeof ALL_INSTRUMENTS[number] => inst !== undefined);
 
-          {/* Instrument rows */}
-          {instruments.map(({ key, label }) => (
-            <React.Fragment key={key}>
-              <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide self-start pt-3">
-                {label}
+        return (
+          <div key={section.id} className="border-t border-gray-100 p-6 overflow-x-auto">
+            <div className="grid items-center gap-x-4 gap-y-2" style={{ gridTemplateColumns }}>
+              {/* Section name + chord row */}
+              <div className="flex items-center gap-1 self-center min-w-0">
+                <input
+                  type="text"
+                  value={section.label}
+                  onChange={(e) => onSectionChange(section.id, { label: e.target.value })}
+                  onBlur={(e) => {
+                    if (!e.target.value.trim()) onSectionChange(section.id, { label: fallbackLabel });
+                  }}
+                  title="Muokkaa osan nimeä"
+                  aria-label="Osan nimi"
+                  className={`min-w-0 flex-1 text-xs font-semibold text-gray-500 uppercase tracking-wide ${inlineEditClass}`}
+                />
+                <button
+                  onClick={() => onSectionRemove(section.id)}
+                  title={`Poista osa ${section.label || fallbackLabel}`}
+                  aria-label="Poista osa"
+                  className="shrink-0 w-5 h-5 rounded-full text-gray-300 hover:text-red-600 hover:bg-red-50 flex items-center justify-center transition-colors"
+                >
+                  ×
+                </button>
               </div>
-              {progression.sequence.map((name, i) => {
-                const d = key === "piano"
-                  ? diagrams.find((d) => d.instrument === "piano" && d.sequenceIndex === i)
-                  : diagrams.find((d) => d.chord === name && d.instrument === key);
+              {section.sequence.map((name, i) => {
+                const chord = chordMap.get(name);
                 return (
                   <div
                     key={i}
-                    className="flex justify-center"
-                    dangerouslySetInnerHTML={{ __html: d?.svg ?? "" }}
-                  />
+                    className="rounded-full px-3 py-1 font-bold text-sm text-center text-white shadow-sm"
+                    style={{ backgroundColor: chord?.color ?? "#999" }}
+                  >
+                    {displayChordName(name)}
+                  </div>
                 );
               })}
-            </React.Fragment>
-          ))}
-        </div>
+              {padding}
 
-        {/* Instrument toggles */}
-        <div className="flex items-center gap-2 flex-wrap mt-5 pt-4 border-t border-gray-100">
-          <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide mr-1">Instrumentit:</span>
-          {ALL_INSTRUMENTS.map(({ key, label }) => {
-            const active = activeInstruments.includes(key);
-            return (
-              <button
-                key={key}
-                onClick={() => toggleInstrument(key)}
-                title={active ? `Piilota ${label}-kaaviot` : `Näytä ${label}-kaaviot`}
-                className={`text-xs font-semibold px-3 py-1 rounded-full border transition-colors ${
-                  active
-                    ? "bg-gray-800 text-white border-gray-800"
-                    : "bg-white text-gray-400 border-gray-300 hover:border-gray-400 hover:text-gray-600"
-                }`}
-              >
-                {active ? `− ${label}` : `+ ${label}`}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+              {/* Instrument rows */}
+              {instruments.map(({ key, label }) => (
+                <React.Fragment key={key}>
+                  <div className="text-xs font-semibold text-gray-400 uppercase tracking-wide self-start pt-3">
+                    {label}
+                  </div>
+                  {section.sequence.map((name, i) => {
+                    const d = findDiagram(diagrams, key, name, sectionIdx, i);
+                    return (
+                      <div
+                        key={i}
+                        className="flex justify-center"
+                        dangerouslySetInnerHTML={{ __html: d?.svg ?? "" }}
+                      />
+                    );
+                  })}
+                  {padding}
+                </React.Fragment>
+              ))}
+            </div>
+
+            {/* Instrument toggles */}
+            <div className="flex items-center gap-2 flex-wrap mt-4">
+              <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide mr-1">Instrumentit:</span>
+              {ALL_INSTRUMENTS.map(({ key, label }) => {
+                const active = section.instruments.includes(key);
+                return (
+                  <button
+                    key={key}
+                    onClick={() =>
+                      onSectionChange(section.id, {
+                        instruments: active
+                          ? section.instruments.filter((k) => k !== key)
+                          : [...section.instruments, key],
+                      })
+                    }
+                    title={active ? `Piilota ${label}-kaaviot` : `Näytä ${label}-kaaviot`}
+                    className={`text-xs font-semibold px-3 py-1 rounded-full border transition-colors ${
+                      active
+                        ? "bg-gray-800 text-white border-gray-800"
+                        : "bg-white text-gray-400 border-gray-300 hover:border-gray-400 hover:text-gray-600"
+                    }`}
+                  >
+                    {active ? `− ${label}` : `+ ${label}`}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }

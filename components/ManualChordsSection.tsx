@@ -1,11 +1,11 @@
 "use client";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChordSheet } from "./ChordSheet";
 import { getChordColor } from "../lib/services/chord-colors";
-import { getChordDiagram, buildPianoSequenceDiagrams } from "../lib/services/chord-diagram";
 import { applyTransposition, transposePianoNotes } from "../lib/services/transpose";
+import { buildDiagrams, defaultSectionLabel, uniqueChords } from "../lib/services/sections";
 import { generatePdfBlob } from "../lib/services/pdf-generator";
-import type { PreviewResponse, PianoSeqItem } from "../lib/types";
+import type { ChordSection, PreviewResponse, PianoSeqItem } from "../lib/types";
 
 function parseChordInput(raw: string): string[] {
   return raw
@@ -18,20 +18,21 @@ function parseChordInput(raw: string): string[] {
     });
 }
 
-function buildChordData(title: string, subtitle: string, chords: string[]): PreviewResponse {
-  const unique = [...new Set(chords)];
+function buildChordData(title: string, subtitle: string, sections: ChordSection[]): PreviewResponse {
+  const unique = uniqueChords(sections);
   return {
     song: { title, subtitle, artist: "", url: "", chords: unique },
-    progression: { sequence: chords, repeatCount: 1 },
+    progression: { sections, repeatCount: 1 },
     chords: unique.map((name) => ({ name, color: getChordColor(name) })),
-    diagrams: [
-      ...unique.map((name) => getChordDiagram(name, "guitar")),
-      ...unique.map((name) => getChordDiagram(name, "ukulele")),
-      ...buildPianoSequenceDiagrams(chords),
-      ...unique.map((name) => getChordDiagram(name, "bass")),
-    ],
+    diagrams: buildDiagrams(sections),
   };
 }
+
+let nextSectionId = 0;
+const newSectionId = () => `section-${++nextSectionId}`;
+
+const inputClass =
+  "rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500";
 
 interface ManualChordsSectionProps {
   pianoNotes?: PianoSeqItem[];
@@ -40,40 +41,64 @@ interface ManualChordsSectionProps {
 }
 
 export function ManualChordsSection({ pianoNotes, transpose, onTransposeChange }: ManualChordsSectionProps) {
-  const [activeInstruments, setActiveInstruments] = useState<string[]>([]);
-  const [chordsInput, setChordsInput]           = useState("");
-  const [titleInput, setTitleInput]             = useState("");
-  const [subtitleInput, setSubtitleInput]       = useState("");
-  const [data, setData]                         = useState<PreviewResponse | null>(null);
-  const [submittedChords, setSubmittedChords]   = useState<string[]>([]);
-  const [submittedTitle, setSubmittedTitle]     = useState("");
-  const [submittedSubtitle, setSubmittedSubtitle] = useState("");
-  const [downloading, setDownloading]           = useState(false);
-  const [error, setError]                       = useState<string | null>(null);
+  const [chordsInput, setChordsInput]     = useState("");
+  const [titleInput, setTitleInput]       = useState("");
+  const [subtitleInput, setSubtitleInput] = useState("");
+  const [title, setTitle]                 = useState("");
+  const [subtitle, setSubtitle]           = useState("");
+  const [sections, setSections]           = useState<ChordSection[]>([]);
+  const [downloading, setDownloading]     = useState(false);
+  const [error, setError]                 = useState<string | null>(null);
+
+  const hasSections = sections.length > 0;
+
+  const data = useMemo(
+    () => (hasSections ? buildChordData(title, subtitle, sections) : null),
+    [hasSections, title, subtitle, sections]
+  );
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const chords = parseChordInput(chordsInput);
     if (chords.length === 0) return;
-    const title    = titleInput.trim();
-    const subtitle = subtitleInput.trim();
-    setSubmittedChords(chords);
-    setSubmittedTitle(title);
-    setSubmittedSubtitle(subtitle);
+    if (!hasSections) {
+      setTitle(titleInput.trim());
+      setSubtitle(subtitleInput.trim());
+    }
+    setSections((prev) => [
+      ...prev,
+      { id: newSectionId(), label: defaultSectionLabel(prev.length), sequence: chords, instruments: [] },
+    ]);
+    setChordsInput("");
     setError(null);
-    setData(buildChordData(title, subtitle, chords));
+  }
+
+  function updateSection(id: string, patch: Partial<ChordSection>) {
+    setSections((prev) => prev.map((s) => (s.id === id ? { ...s, ...patch } : s)));
+  }
+
+  function removeSection(id: string) {
+    const remaining = sections.filter((s) => s.id !== id);
+    setSections(remaining);
+    if (remaining.length === 0) {
+      // Back to the initial state: a fresh song
+      setTitle("");
+      setSubtitle("");
+      setTitleInput("");
+      setSubtitleInput("");
+    }
   }
 
   async function handleDownload(transpose: number) {
+    if (!data) return;
     setDownloading(true);
     setError(null);
     try {
-      const raw = buildChordData(submittedTitle, submittedSubtitle, submittedChords);
-      const transposed = applyTransposition(raw, transpose);
-      const blob = await generatePdfBlob({ ...transposed, pianoNotes: transposePianoNotes(pianoNotes ?? [], transpose), activeInstruments });
+      const transposed = applyTransposition(data, transpose);
+      const blob = await generatePdfBlob({ ...transposed, pianoNotes: transposePianoNotes(pianoNotes ?? [], transpose) });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `${submittedTitle.replace(/[^a-zA-Z0-9_\- ]/g, "").trim() || "chord-sheet"}.pdf`;
+      a.download = `${title.replace(/[^a-zA-Z0-9_\- ]/g, "").trim() || "chord-sheet"}.pdf`;
       a.click();
       URL.revokeObjectURL(a.href);
     } catch (err) {
@@ -88,7 +113,9 @@ export function ManualChordsSection({ pianoNotes, transpose, onTransposeChange }
       <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
         <h2 className="text-xl font-bold text-gray-900 mb-1">Sointukortti</h2>
         <p className="text-sm text-gray-500 mb-5">
-          Kirjoita sointujen nimet luodaksesi värikoodatut sointukaaviot ja tulostettavan PDF:n
+          {hasSections
+            ? "Lisää kappaleeseen uusi osa kirjoittamalla sen soinnut"
+            : "Kirjoita sointujen nimet luodaksesi värikoodatut sointukaaviot ja tulostettavan PDF:n"}
         </p>
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-3 sm:flex-row">
@@ -96,33 +123,37 @@ export function ManualChordsSection({ pianoNotes, transpose, onTransposeChange }
             type="text"
             value={chordsInput}
             onChange={(e) => setChordsInput(e.target.value)}
-            placeholder="Esim.  C  Am  F  G  Em  Dm"
+            placeholder={hasSections ? "Seuraavan osan soinnut, esim.  F  G  C  Am" : "Esim.  C  Am  F  G  Em  Dm"}
             title="Soinnut välilyönnillä tai pilkulla erotettuna, esim. C Am F G Em Dm"
-            className="flex-1 rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className={`flex-1 ${inputClass}`}
             required
           />
-          <input
-            type="text"
-            value={titleInput}
-            onChange={(e) => setTitleInput(e.target.value)}
-            placeholder="Otsikko (valinnainen)"
-            title="Kappaleen otsikko — näkyy PDF:n yläreunassa"
-            className="sm:w-44 rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
-          <input
-            type="text"
-            value={subtitleInput}
-            onChange={(e) => setSubtitleInput(e.target.value)}
-            placeholder="Alaotsikko / tekijät (valinnainen)"
-            title="Alaotsikko tai tekijätiedot — näkyy otsikon alla PDF:ssä"
-            className="sm:w-52 rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
-          />
+          {!hasSections && (
+            <>
+              <input
+                type="text"
+                value={titleInput}
+                onChange={(e) => setTitleInput(e.target.value)}
+                placeholder="Otsikko (valinnainen)"
+                title="Kappaleen otsikko — näkyy PDF:n yläreunassa"
+                className={`sm:w-44 ${inputClass}`}
+              />
+              <input
+                type="text"
+                value={subtitleInput}
+                onChange={(e) => setSubtitleInput(e.target.value)}
+                placeholder="Alaotsikko / tekijät (valinnainen)"
+                title="Alaotsikko tai tekijätiedot — näkyy otsikon alla PDF:ssä"
+                className={`sm:w-52 ${inputClass}`}
+              />
+            </>
+          )}
           <button
             type="submit"
-            title="Luo sointukaaviot syötetyistä soinnuista"
-            className="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-3 rounded-xl transition-colors"
+            title={hasSections ? "Lisää uusi osa kappaleeseen" : "Luo sointukaaviot syötetyistä soinnuista"}
+            className="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-3 rounded-xl transition-colors whitespace-nowrap"
           >
-            Luo
+            {hasSections ? "Lisää osa" : "Luo"}
           </button>
         </form>
 
@@ -138,8 +169,10 @@ export function ManualChordsSection({ pianoNotes, transpose, onTransposeChange }
           data={data}
           transpose={transpose}
           onTransposeChange={onTransposeChange}
-          activeInstruments={activeInstruments}
-          onActiveInstrumentsChange={setActiveInstruments}
+          onTitleChange={setTitle}
+          onSubtitleChange={setSubtitle}
+          onSectionChange={updateSection}
+          onSectionRemove={removeSection}
           onDownload={handleDownload}
           downloading={downloading}
         />

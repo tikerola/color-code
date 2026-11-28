@@ -11,11 +11,15 @@ const SECTIONS = [
       },
       {
         heading: "Otsikko ja alaotsikko",
-        text: "Voit lisätä kappaleen otsikon ja tekijätiedot — ne näkyvät PDF:n yläreunassa.",
+        text: "Voit lisätä kappaleen otsikon ja tekijätiedot — ne näkyvät PDF:n yläreunassa. Sointukortin luomisen jälkeen niitä voi muokata suoraan kortin yläreunasta.",
+      },
+      {
+        heading: "Kappaleen osat",
+        text: "Ensimmäiset soinnut muodostavat osan Säkeistö. Tämän jälkeen voit lisätä uusia osia (esim. Kertosäe) kirjoittamalla soinnut kenttään ja painamalla Lisää osa. Osat näkyvät allekkain sekä esikatselussa että PDF:ssä. Osan nimeä voi muokata klikkaamalla sitä, ja osan voi poistaa ×-painikkeella.",
       },
       {
         heading: "Instrumenttien valinta",
-        text: "Valitse haluamasi instrumentit Kitara, Ukulele, Piano tai Basso painikkeilla. Valitut instrumentit näkyvät sekä esikatselu- että PDF-näkymässä.",
+        text: "Valitse jokaiselle osalle haluamasi instrumentit Kitara, Ukulele, Piano tai Basso painikkeilla osan alapuolelta. Valitut instrumentit näkyvät sekä esikatselu- että PDF-näkymässä.",
       },
       {
         heading: "Transponointi",

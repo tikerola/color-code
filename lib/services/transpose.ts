@@ -1,6 +1,6 @@
-import type { Chord, ChordDiagram, PreviewResponse, PianoSeqItem } from "../types";
+import type { PreviewResponse, PianoSeqItem } from "../types";
 import { getChordColor } from "./chord-colors";
-import { getChordDiagram, buildPianoSequenceDiagrams } from "./chord-diagram";
+import { buildDiagrams, uniqueChords } from "./sections";
 
 const CHROMATIC = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"] as const;
 const FLAT_NORMALIZE: Record<string, string> = {
@@ -40,25 +40,16 @@ export function transposePianoNotes(notes: PianoSeqItem[], semitones: number): P
 export function applyTransposition(data: PreviewResponse, semitones: number): PreviewResponse {
   if (semitones === 0) return data;
 
-  const newSequence = data.progression.sequence.map((c) => transposeChord(c, semitones));
-
-  const chords: Chord[] = newSequence.map((name) => ({
-    name,
-    color: getChordColor(name),
+  const sections = data.progression.sections.map((s) => ({
+    ...s,
+    sequence: s.sequence.map((c) => transposeChord(c, semitones)),
   }));
-
-  const uniqueChords = [...new Set(newSequence)];
-  const diagrams: ChordDiagram[] = [
-    ...uniqueChords.map((c) => getChordDiagram(c, "guitar")),
-    ...uniqueChords.map((c) => getChordDiagram(c, "ukulele")),
-    ...buildPianoSequenceDiagrams(newSequence),
-    ...uniqueChords.map((c) => getChordDiagram(c, "bass")),
-  ];
+  const unique = uniqueChords(sections);
 
   return {
-    song: data.song,
-    progression: { ...data.progression, sequence: newSequence },
-    chords,
-    diagrams,
+    song: { ...data.song, chords: unique },
+    progression: { ...data.progression, sections },
+    chords: unique.map((name) => ({ name, color: getChordColor(name) })),
+    diagrams: buildDiagrams(sections),
   };
 }

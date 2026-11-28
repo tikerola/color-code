@@ -9,6 +9,7 @@ import {
 } from "@react-pdf/renderer";
 import type { Chord, ChordDiagram, PianoSeqItem, Progression, Song } from "../types";
 import { getNoteColor } from "./chord-colors";
+import { defaultSectionLabel, findDiagram } from "./sections";
 
 const COL_GAP = 10;
 const PAGE_PAD = 24;
@@ -26,6 +27,7 @@ const styles = StyleSheet.create({
   sectionHeaderText: { fontSize: 8, fontWeight: "bold", color: "#666", textTransform: "uppercase" },
   chordBox:          { borderRadius: 20, paddingHorizontal: 10, paddingVertical: 5, alignItems: "center", minWidth: 32 },
   chordLabel:        { fontSize: 13, fontWeight: "bold", color: "#fff" },
+  partLabel:         { fontSize: 11, fontWeight: "bold", color: "#333", marginTop: 6, marginBottom: 6 },
   footer:            { position: "absolute", bottom: 14, left: 24, right: 24, flexDirection: "row", justifyContent: "space-between" },
   footerText:        { fontSize: 8, color: "#aaa" },
 });
@@ -155,17 +157,13 @@ export interface PdfProps {
   chords: Chord[];
   diagrams: ChordDiagram[];
   pianoNotes?: PianoSeqItem[];
-  activeInstruments?: string[];
 }
 
-function PdfDocument({ song, progression, chords, diagrams, pianoNotes, activeInstruments }: PdfProps) {
+function PdfDocument({ song, progression, chords, diagrams, pianoNotes }: PdfProps) {
   const chordMap = new Map(chords.map((c) => [c.name, c]));
   const timestamp = new Date().toISOString().slice(0, 19).replace("T", " ");
-  const instruments = (activeInstruments ?? [])
-    .map((key) => ALL_PDF_INSTRUMENTS.find((i) => i.key === key))
-    .filter((i): i is typeof ALL_PDF_INSTRUMENTS[number] => i !== undefined);
-
-  const n = progression.sequence.length;
+  // All sections share the same column width so chords line up vertically
+  const n = Math.max(...progression.sections.map((s) => s.sequence.length));
   const colW = Math.max(40, Math.floor((USABLE_W - n * COL_GAP) / n));
   const diagH = colW;
 
@@ -179,42 +177,50 @@ function PdfDocument({ song, progression, chords, diagrams, pianoNotes, activeIn
           <Text style={styles.url}>{song.url}</Text>
         </View>
 
-        <View style={{ flexDirection: "column" }}>
-          {/* Chords */}
-          <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 4, gap: COL_GAP }}>
-            {progression.sequence.map((name) => {
-              const chord = chordMap.get(name) ?? { name, color: "#333" };
-              return (
-                <View key={name} style={{ width: colW, alignItems: "center" }}>
-                  <View style={[styles.chordBox, { backgroundColor: chord.color }]}>
-                    <Text style={styles.chordLabel}>{displayChordName(chord.name)}</Text>
-                  </View>
-                </View>
-              );
-            })}
-          </View>
+        {progression.sections.map((section, sectionIdx) => {
+          const instruments = section.instruments
+            .map((key) => ALL_PDF_INSTRUMENTS.find((i) => i.key === key))
+            .filter((i): i is typeof ALL_PDF_INSTRUMENTS[number] => i !== undefined);
+          return (
+            // wrap={false}: a section moves to the next page as a whole instead of splitting
+            <View key={section.id} wrap={false} style={{ flexDirection: "column", marginBottom: 10 }}>
+              <Text style={styles.partLabel}>{section.label || defaultSectionLabel(sectionIdx)}</Text>
 
-          {/* Instrument diagram sections */}
-          {instruments.map(({ key, label }) => (
-            <View key={key}>
-              <View style={styles.sectionHeaderWrap}>
-                <Text style={styles.sectionHeaderText}>{label}</Text>
-              </View>
-              <View style={{ flexDirection: "row", alignItems: "flex-start", marginBottom: 2, gap: COL_GAP }}>
-                {progression.sequence.map((name, seqIdx) => {
-                  const d = key === "piano"
-                    ? diagrams.find((d) => d.instrument === "piano" && d.sequenceIndex === seqIdx)
-                    : diagrams.find((d) => d.chord === name && d.instrument === key);
+              {/* Chords */}
+              <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 4, gap: COL_GAP }}>
+                {section.sequence.map((name, seqIdx) => {
+                  const chord = chordMap.get(name) ?? { name, color: "#333" };
                   return (
                     <View key={seqIdx} style={{ width: colW, alignItems: "center" }}>
-                      {d && <Image src={svgToDataUri(d.svg)} style={{ width: colW, height: diagH }} />}
+                      <View style={[styles.chordBox, { backgroundColor: chord.color }]}>
+                        <Text style={styles.chordLabel}>{displayChordName(chord.name)}</Text>
+                      </View>
                     </View>
                   );
                 })}
               </View>
+
+              {/* Instrument diagram sections */}
+              {instruments.map(({ key, label }) => (
+                <View key={key}>
+                  <View style={styles.sectionHeaderWrap}>
+                    <Text style={styles.sectionHeaderText}>{label}</Text>
+                  </View>
+                  <View style={{ flexDirection: "row", alignItems: "flex-start", marginBottom: 2, gap: COL_GAP }}>
+                    {section.sequence.map((name, seqIdx) => {
+                      const d = findDiagram(diagrams, key, name, sectionIdx, seqIdx);
+                      return (
+                        <View key={seqIdx} style={{ width: colW, alignItems: "center" }}>
+                          {d && <Image src={svgToDataUri(d.svg)} style={{ width: colW, height: diagH }} />}
+                        </View>
+                      );
+                    })}
+                  </View>
+                </View>
+              ))}
             </View>
-          ))}
-        </View>
+          );
+        })}
 
         {pianoNotes && pianoNotes.length > 0 && (
           <PianoNotesPdfSection notes={pianoNotes} />

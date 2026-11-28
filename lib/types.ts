@@ -6,8 +6,15 @@ export interface Song {
   chords: string[];
 }
 
-export interface Progression {
+export interface ChordSection {
+  id: string;
+  label: string;
   sequence: string[];
+  instruments: string[];
+}
+
+export interface Progression {
+  sections: ChordSection[];
   repeatCount: number;
 }
 
@@ -21,6 +28,7 @@ export interface ChordDiagram {
   instrument: "guitar" | "ukulele" | "piano" | "bass";
   svg: string;
   sequenceIndex?: number;
+  sectionIndex?: number;
 }
 
 export enum Instrument {
