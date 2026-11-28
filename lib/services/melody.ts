@@ -158,7 +158,6 @@ export function melodyDisplayName(melody: Melody, sections: ChordSection[]): str
 
 export const hasNotes = (melody: Melody) => melody.items.some((i) => i.kind === "note");
 
-let melodyCounter = 0;
 export function createMelody(name: string, sectionId: string | null, instrument: MelodyInstrument = "piano"): Melody {
-  return { id: `melody-${++melodyCounter}`, name, instrument, sectionId, items: [] };
+  return { id: `melody-${Math.random().toString(36).slice(2, 10)}`, name, instrument, sectionId, items: [] };
 }

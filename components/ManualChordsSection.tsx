@@ -6,6 +6,7 @@ import { applyTransposition } from "../lib/services/transpose";
 import { transposeMelody } from "../lib/services/melody";
 import { buildDiagrams, defaultSectionLabel, uniqueChords } from "../lib/services/sections";
 import { generatePdfBlob } from "../lib/services/pdf-generator";
+import { embedSongInPdf, type SongData } from "../lib/services/song-file";
 import type { ChordSection, Melody, PreviewResponse } from "../lib/types";
 
 function parseChordInput(raw: string): string[] {
@@ -31,8 +32,8 @@ function buildChordData(title: string, subtitle: string, sections: ChordSection[
   };
 }
 
-let nextSectionId = 0;
-const newSectionId = () => `section-${++nextSectionId}`;
+// Random ids: songs restored from a PDF or autosave keep their ids, so a counter could collide
+const newSectionId = () => `section-${Math.random().toString(36).slice(2, 10)}`;
 
 const inputClass =
   "rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500";
@@ -41,19 +42,24 @@ interface ManualChordsSectionProps {
   sections: ChordSection[];
   onSectionsChange: React.Dispatch<React.SetStateAction<ChordSection[]>>;
   onSectionRemove: (id: string) => void;
+  title: string;
+  onTitleChange: (title: string) => void;
+  subtitle: string;
+  onSubtitleChange: (subtitle: string) => void;
   melodies: Melody[];
+  /** Full editable song, embedded in the downloaded PDF so it can be opened again */
+  songData: SongData;
   transpose: number;
   onTransposeChange: (n: number) => void;
 }
 
 export function ManualChordsSection({
-  sections, onSectionsChange: setSections, onSectionRemove, melodies, transpose, onTransposeChange,
+  sections, onSectionsChange: setSections, onSectionRemove, title, onTitleChange: setTitle,
+  subtitle, onSubtitleChange: setSubtitle, melodies, songData, transpose, onTransposeChange,
 }: ManualChordsSectionProps) {
   const [chordsInput, setChordsInput]     = useState("");
   const [titleInput, setTitleInput]       = useState("");
   const [subtitleInput, setSubtitleInput] = useState("");
-  const [title, setTitle]                 = useState("");
-  const [subtitle, setSubtitle]           = useState("");
   const [downloading, setDownloading]     = useState(false);
   const [error, setError]                 = useState<string | null>(null);
 
@@ -101,7 +107,8 @@ export function ManualChordsSection({
     setError(null);
     try {
       const transposed = applyTransposition(data, transpose);
-      const blob = await generatePdfBlob({ ...transposed, melodies: melodies.map((m) => transposeMelody(m, transpose)) });
+      const pdf = await generatePdfBlob({ ...transposed, melodies: melodies.map((m) => transposeMelody(m, transpose)) });
+      const blob = await embedSongInPdf(pdf, songData);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
       a.download = `${title.replace(/[^a-zA-Z0-9_\- ]/g, "").trim() || "chord-sheet"}.pdf`;

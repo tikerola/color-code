@@ -29,6 +29,10 @@ const SECTIONS = [
         heading: "PDF:n lataaminen",
         text: "Paina Lataa PDF -painiketta ladataksesi valmiin sointukortin. PDF sisältää jokaisen osan soinnut ja valitut instrumenttikaaviot, osaan liitetyt melodiat sekä loppuun jätetyt melodiat.",
       },
+      {
+        heading: "Tallennus ja PDF:n avaaminen",
+        text: "Työsi tallentuu automaattisesti selaimeen, joten sivun päivittäminen ei hävitä keskeneräistä kappaletta. Ladattuun PDF:ään tallentuvat myös kappaleen muokattavat tiedot: avaa PDF sivun yläreunan Avaa PDF -painikkeella jatkaaksesi muokkausta. Uusi kappale -painike tyhjentää kaiken.",
+      },
     ],
   },
   {
