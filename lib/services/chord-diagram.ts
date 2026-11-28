@@ -431,14 +431,15 @@ export function getChordDiagram(chordName: string, instrument: "guitar" | "ukule
 function fallbackGuitarChord(name: string): ChordPosition {
   const root = parseRoot(name);
   const quality = name.slice(root.length);
-  const fret = NOTE_ORDER.indexOf(normalizeNote(root));
+  const semi = NOTE_ORDER.indexOf(normalizeNote(root));
   const isMajor = !quality.startsWith("m") || quality.startsWith("maj");
-  if (fret >= 0) {
-    return isMajor
-      ? { frets: [fret + 1, fret + 3, fret + 3, fret + 2, fret + 1, fret + 1], barres: [{ fret: fret + 1, fromString: 6, toString: 1 }] }
-      : { frets: [fret + 1, fret + 3, fret + 3, fret + 1, fret + 1, fret + 1], barres: [{ fret: fret + 1, fromString: 6, toString: 1 }] };
-  }
-  return { frets: [0, 0, 0, 0, 0, 0] };
+  if (semi < 0) return { frets: [0, 0, 0, 0, 0, 0] };
+
+  // E-shape movable barre: the root sits on the low E string, so the barre
+  // fret is the distance from E (index 4). Fret 0 = the open E/Em shape.
+  const b = (semi - 4 + 12) % 12;
+  const frets = isMajor ? [b, b + 2, b + 2, b + 1, b, b] : [b, b + 2, b + 2, b, b, b];
+  return b === 0 ? { frets } : { frets, barres: [{ fret: b, fromString: 6, toString: 1 }] };
 }
 
 function fallbackUkuleleChord(name: string): ChordPosition {

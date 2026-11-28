@@ -13,8 +13,10 @@ function parseChordInput(raw: string): string[] {
     .map((t) => t.trim())
     .filter((t) => /^[A-Ha-h]/.test(t))
     .map((t) => {
-      const upper = t[0].toUpperCase() + t.slice(1);
-      return upper[0] === "H" ? "B" + upper.slice(1) : upper;
+      // Root letter uppercase, accidental kept, quality lowercase: "AM" / "am" → "Am"
+      const [, letter, accidental, quality] = t.match(/^([A-Ha-h])([#b]?)(.*)$/)!;
+      const root = letter.toUpperCase() === "H" ? "B" : letter.toUpperCase();
+      return root + accidental + quality.toLowerCase();
     });
 }
 
