@@ -1,4 +1,4 @@
-import type { ChordSection, FretPosition, Melody, MelodyInstrument, MelodyItem } from "../types";
+import type { ChordSection, DiagramScale, FretPosition, Melody, MelodyInstrument, MelodyItem } from "../types";
 import { STRING_DEFS, TAB_LINE_ORDER, findPosition, isFretted, midiToNote, noteToMidi } from "./melody";
 import { defaultSectionLabel, parseChordInput } from "./sections";
 
@@ -14,6 +14,8 @@ export interface SongData {
   sections: ChordSection[];
   melodies: Melody[];
   transpose: number;
+  /** PDF diagram size per instrument; missing = 1 */
+  diagramScale?: DiagramScale;
 }
 
 export const SONG_DATA_VERSION = 1;
@@ -43,6 +45,24 @@ function parsePitch(text: string): { letter: string; octave: number } | null {
 }
 
 class SongFormatError extends Error {}
+
+export const DIAGRAM_SCALE_MIN = 0.5;
+export const DIAGRAM_SCALE_MAX = 2;
+
+/** Round to 10 % steps and keep within the allowed range */
+export function clampDiagramScale(n: number): number {
+  return Math.max(DIAGRAM_SCALE_MIN, Math.min(DIAGRAM_SCALE_MAX, Math.round(n * 10) / 10));
+}
+
+function parseDiagramScale(raw: unknown): DiagramScale {
+  if (!isObj(raw)) return {};
+  const out: DiagramScale = {};
+  for (const key of CHORD_INSTRUMENTS) {
+    const v = raw[key];
+    if (typeof v === "number" && Number.isFinite(v)) out[key as keyof DiagramScale] = clampDiagramScale(v);
+  }
+  return out;
+}
 
 function parseSections(raw: unknown): ChordSection[] {
   if (raw === undefined) return [];
@@ -168,6 +188,7 @@ export function normalizeSong(raw: unknown): SongData {
       sections,
       melodies,
       transpose: typeof raw.transpose === "number" ? Math.max(-11, Math.min(11, Math.round(raw.transpose))) : 0,
+      diagramScale: parseDiagramScale(raw.diagramScale),
     };
   } catch (err) {
     if (err instanceof SongFormatError) throw new Error(err.message);

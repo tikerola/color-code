@@ -1,6 +1,7 @@
 "use client";
 import React, { useMemo } from "react";
-import type { ChordSection, PreviewResponse } from "../lib/types";
+import type { ChordSection, DiagramInstrument, DiagramScale, PreviewResponse } from "../lib/types";
+import { DIAGRAM_SCALE_MAX, DIAGRAM_SCALE_MIN, clampDiagramScale } from "../lib/services/song-file";
 import { applyTransposition } from "../lib/services/transpose";
 import { defaultSectionLabel, findDiagram } from "../lib/services/sections";
 
@@ -8,6 +9,8 @@ interface Props {
   data: PreviewResponse;
   transpose: number;
   onTransposeChange: (n: number) => void;
+  diagramScale: DiagramScale;
+  onDiagramScaleChange: (scale: DiagramScale) => void;
   onTitleChange: (title: string) => void;
   onSubtitleChange: (subtitle: string) => void;
   onSectionChange: (id: string, patch: Partial<ChordSection>) => void;
@@ -32,7 +35,7 @@ const ALL_INSTRUMENTS = [
 ] as const;
 
 export function ChordSheet({
-  data, transpose, onTransposeChange, onTitleChange, onSubtitleChange,
+  data, transpose, onTransposeChange, diagramScale, onDiagramScaleChange, onTitleChange, onSubtitleChange,
   onSectionChange, onSectionRemove, onDownload, downloading,
 }: Props) {
   const setTranspose = onTransposeChange;
@@ -48,6 +51,14 @@ export function ChordSheet({
   const gridTemplateColumns = `8rem repeat(${n}, minmax(80px, 1fr))`;
 
   const transposeLabel = `${transpose > 0 ? "+" : ""}${transpose}`;
+
+  // Instruments shown in any section get a PDF size control
+  const usedInstruments = ALL_INSTRUMENTS.filter(({ key }) =>
+    progression.sections.some((s) => s.instruments.includes(key))
+  );
+  const scaleOf = (key: DiagramInstrument) => diagramScale[key] ?? 1;
+  const setScale = (key: DiagramInstrument, value: number) =>
+    onDiagramScaleChange({ ...diagramScale, [key]: clampDiagramScale(value) });
 
   return (
     <div className="w-full max-w-5xl mx-auto bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden">
@@ -117,6 +128,51 @@ export function ChordSheet({
           )}
         </div>
       </div>
+
+      {/* PDF diagram size per instrument */}
+      {usedInstruments.length > 0 && (
+        <div className="border-t border-gray-100 px-6 py-3 flex items-center gap-x-5 gap-y-2 flex-wrap">
+          <span
+            className="text-xs font-semibold text-gray-400 uppercase tracking-wide"
+            title="Sointukaavioiden koko tulostettavassa PDF:ssä. 100 % = kaaviot täyttävät sointujen sarakkeet."
+          >
+            Kaavioiden koko PDF:ssä
+          </span>
+          {usedInstruments.map(({ key, label }) => {
+            const scale = scaleOf(key);
+            return (
+              <div key={key} className="flex items-center gap-1.5">
+                <span className="text-xs font-semibold text-gray-600 w-14">{label}</span>
+                <button
+                  onClick={() => setScale(key, scale - 0.1)}
+                  disabled={scale <= DIAGRAM_SCALE_MIN}
+                  className="w-6 h-6 rounded-full border border-gray-300 hover:bg-gray-100 disabled:opacity-40 text-gray-600 font-bold flex items-center justify-center transition-colors"
+                  aria-label={`Pienennä ${label}-kaavioita`}
+                  title={`Pienennä ${label}-kaavioita PDF:ssä`}
+                >
+                  −
+                </button>
+                <button
+                  onClick={() => setScale(key, 1)}
+                  className="w-12 text-center text-sm font-semibold text-gray-700 rounded hover:bg-gray-100"
+                  title="Palauta oletuskokoon (100 %)"
+                >
+                  {Math.round(scale * 100)} %
+                </button>
+                <button
+                  onClick={() => setScale(key, scale + 0.1)}
+                  disabled={scale >= DIAGRAM_SCALE_MAX}
+                  className="w-6 h-6 rounded-full border border-gray-300 hover:bg-gray-100 disabled:opacity-40 text-gray-600 font-bold flex items-center justify-center transition-colors"
+                  aria-label={`Suurenna ${label}-kaavioita`}
+                  title={`Suurenna ${label}-kaavioita PDF:ssä`}
+                >
+                  +
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Sections */}
       {progression.sections.map((section, sectionIdx) => {

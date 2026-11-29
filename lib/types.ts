@@ -31,6 +31,10 @@ export interface ChordDiagram {
   sectionIndex?: number;
 }
 
+export type DiagramInstrument = ChordDiagram["instrument"];
+/** PDF chord-diagram size per instrument, 1 = fit the chord column (default) */
+export type DiagramScale = Partial<Record<DiagramInstrument, number>>;
+
 export enum Instrument {
   GUITAR = "guitar",
   UKULELE = "ukulele",

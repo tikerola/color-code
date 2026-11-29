@@ -7,7 +7,7 @@ import {
   Image,
   StyleSheet,
 } from "@react-pdf/renderer";
-import type { Chord, ChordDiagram, Melody, Progression, Song } from "../types";
+import type { Chord, ChordDiagram, DiagramScale, Melody, Progression, Song } from "../types";
 import { getNoteColor } from "./chord-colors";
 import { defaultSectionLabel, findDiagram } from "./sections";
 import { STRING_DEFS, TAB_LINE_ORDER, buildRows, isFretted, melodyDisplayName, noteLabel } from "./melody";
@@ -220,9 +220,11 @@ export interface PdfProps {
   chords: Chord[];
   diagrams: ChordDiagram[];
   melodies?: Melody[];
+  /** Diagram size per instrument; 1 = fit the chord column */
+  diagramScale?: DiagramScale;
 }
 
-function PdfDocument({ song, progression, chords, diagrams, melodies = [] }: PdfProps) {
+function PdfDocument({ song, progression, chords, diagrams, melodies = [], diagramScale = {} }: PdfProps) {
   const printable = melodies.filter((m) => m.items.length > 0);
   const sectionIds = new Set(progression.sections.map((s) => s.id));
   const endMelodies = printable.filter((m) => !m.sectionId || !sectionIds.has(m.sectionId));
@@ -231,7 +233,7 @@ function PdfDocument({ song, progression, chords, diagrams, melodies = [] }: Pdf
   // All sections share the same column width so chords line up vertically
   const n = Math.max(...progression.sections.map((s) => s.sequence.length));
   const colW = Math.max(40, Math.floor((USABLE_W - n * COL_GAP) / n));
-  const diagH = colW;
+  const diagSize = (key: keyof DiagramScale) => Math.min(USABLE_W, Math.round(colW * (diagramScale[key] ?? 1)));
 
   return (
     <Document>
@@ -247,10 +249,13 @@ function PdfDocument({ song, progression, chords, diagrams, melodies = [] }: Pdf
           const instruments = section.instruments
             .map((key) => ALL_PDF_INSTRUMENTS.find((i) => i.key === key))
             .filter((i): i is typeof ALL_PDF_INSTRUMENTS[number] => i !== undefined);
+          // Enlarged diagrams may not fit on one page with the chords, so then each
+          // instrument is kept together on its own instead of the whole section
+          const enlarged = instruments.some(({ key }) => diagSize(key) > colW);
           return (
             <View key={section.id} style={{ marginBottom: 10 }}>
             {/* wrap={false}: chords and diagrams stay together on one page */}
-            <View wrap={false} style={{ flexDirection: "column" }}>
+            <View wrap={enlarged} style={{ flexDirection: "column" }}>
               <Text style={styles.partLabel}>{section.label || defaultSectionLabel(sectionIdx)}</Text>
 
               {/* Chords */}
@@ -268,23 +273,36 @@ function PdfDocument({ song, progression, chords, diagrams, melodies = [] }: Pdf
               </View>
 
               {/* Instrument diagram sections */}
-              {instruments.map(({ key, label }) => (
-                <View key={key}>
-                  <View style={styles.sectionHeaderWrap}>
-                    <Text style={styles.sectionHeaderText}>{label}</Text>
+              {instruments.map(({ key, label }) => {
+                const size = diagSize(key);
+                // Up to column width the diagrams stay under their chords; larger ones wrap onto
+                // several rows. A section with enlarged diagrams may split across pages, so all
+                // its diagrams then carry their chord name.
+                const wide = size > colW;
+                return (
+                  <View key={key} wrap={!enlarged}>
+                    <View style={styles.sectionHeaderWrap}>
+                      <Text style={styles.sectionHeaderText}>{label}</Text>
+                    </View>
+                    <View style={{ flexDirection: "row", flexWrap: wide ? "wrap" : "nowrap", alignItems: "flex-start", marginBottom: 2, gap: COL_GAP }}>
+                      {section.sequence.map((name, seqIdx) => {
+                        const d = findDiagram(diagrams, key, name, sectionIdx, seqIdx);
+                        const chord = chordMap.get(name) ?? { name, color: "#333" };
+                        return (
+                          <View key={seqIdx} style={{ width: wide ? size : colW, alignItems: "center" }}>
+                            {enlarged && (
+                              <Text style={{ fontSize: 10, fontWeight: "bold", color: chord.color, marginBottom: 2 }}>
+                                {displayChordName(chord.name)}
+                              </Text>
+                            )}
+                            {d && <Image src={svgToDataUri(d.svg)} style={{ width: size, height: size }} />}
+                          </View>
+                        );
+                      })}
+                    </View>
                   </View>
-                  <View style={{ flexDirection: "row", alignItems: "flex-start", marginBottom: 2, gap: COL_GAP }}>
-                    {section.sequence.map((name, seqIdx) => {
-                      const d = findDiagram(diagrams, key, name, sectionIdx, seqIdx);
-                      return (
-                        <View key={seqIdx} style={{ width: colW, alignItems: "center" }}>
-                          {d && <Image src={svgToDataUri(d.svg)} style={{ width: colW, height: diagH }} />}
-                        </View>
-                      );
-                    })}
-                  </View>
-                </View>
-              ))}
+                );
+              })}
             </View>
 
             {/* Melodies attached to this section */}

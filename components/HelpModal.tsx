@@ -22,6 +22,10 @@ const SECTIONS = [
         text: "Valitse jokaiselle osalle haluamasi instrumentit Kitara, Ukulele, Piano tai Basso painikkeilla osan alapuolelta. Valitut instrumentit näkyvät sekä esikatselu- että PDF-näkymässä.",
       },
       {
+        heading: "Kaavioiden koko PDF:ssä",
+        text: "Säädä jokaisen instrumentin sointukaavioiden kokoa erikseen − ja + painikkeilla (50–200 %). Prosenttiluvun klikkaus palauttaa koon 100 %:iin. Koko vaikuttaa vain PDF:ään. Suurennetut kaaviot jatkuvat tarvittaessa usealle riville, ja jokaisen kaavion yläpuolella näkyy soinnun nimi.",
+      },
+      {
         heading: "Transponointi",
         text: "Siirrä sointukiertoa puolisävelaskel kerrallaan + ja − painikkeilla. Sekä sointukaaviot että kuvionuottimelodia transponoituvat automaattisesti.",
       },

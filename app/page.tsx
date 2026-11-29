@@ -9,7 +9,7 @@ import { defaultSectionLabel } from "../lib/services/sections";
 import {
   SONG_DATA_VERSION, loadAutosave, parseSongData, readSongFromPdf, saveAutosave, type SongData,
 } from "../lib/services/song-file";
-import type { ChordSection, Melody } from "../lib/types";
+import type { ChordSection, DiagramScale, Melody } from "../lib/types";
 
 const freshMelodies = () => [createMelody("Melodia 1", null)];
 
@@ -19,14 +19,15 @@ export default function HomePage() {
   const [sections, setSections]   = useState<ChordSection[]>([]);
   const [melodies, setMelodies]   = useState<Melody[]>(freshMelodies);
   const [transpose, setTranspose] = useState(0);
+  const [diagramScale, setDiagramScale] = useState<DiagramScale>({});
   const [restored, setRestored]   = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const songData: SongData = useMemo(
-    () => ({ version: SONG_DATA_VERSION, title, subtitle, sections, melodies, transpose }),
-    [title, subtitle, sections, melodies, transpose]
+    () => ({ version: SONG_DATA_VERSION, title, subtitle, sections, melodies, transpose, diagramScale }),
+    [title, subtitle, sections, melodies, transpose, diagramScale]
   );
 
   function applySong(song: SongData) {
@@ -35,6 +36,7 @@ export default function HomePage() {
     setSections(song.sections);
     setMelodies(song.melodies.length > 0 ? song.melodies : freshMelodies());
     setTranspose(song.transpose);
+    setDiagramScale(song.diagramScale ?? {});
   }
 
   // Restore the autosaved song once on mount. localStorage exists only in the browser, so this
@@ -146,6 +148,8 @@ export default function HomePage() {
           songData={songData}
           transpose={transpose}
           onTransposeChange={setTranspose}
+          diagramScale={diagramScale}
+          onDiagramScaleChange={setDiagramScale}
         />
 
         <MelodiesSection

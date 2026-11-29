@@ -7,7 +7,7 @@ import { transposeMelody } from "../lib/services/melody";
 import { buildDiagrams, defaultSectionLabel, parseChordInput, uniqueChords } from "../lib/services/sections";
 import { generatePdfBlob } from "../lib/services/pdf-generator";
 import { embedSongInPdf, type SongData } from "../lib/services/song-file";
-import type { ChordSection, Melody, PreviewResponse } from "../lib/types";
+import type { ChordSection, DiagramScale, Melody, PreviewResponse } from "../lib/types";
 
 function buildChordData(title: string, subtitle: string, sections: ChordSection[]): PreviewResponse {
   const unique = uniqueChords(sections);
@@ -38,11 +38,14 @@ interface ManualChordsSectionProps {
   songData: SongData;
   transpose: number;
   onTransposeChange: (n: number) => void;
+  diagramScale: DiagramScale;
+  onDiagramScaleChange: (scale: DiagramScale) => void;
 }
 
 export function ManualChordsSection({
   sections, onSectionsChange: setSections, onSectionRemove, title, onTitleChange: setTitle,
   subtitle, onSubtitleChange: setSubtitle, melodies, songData, transpose, onTransposeChange,
+  diagramScale, onDiagramScaleChange,
 }: ManualChordsSectionProps) {
   const [chordsInput, setChordsInput]     = useState("");
   const [titleInput, setTitleInput]       = useState("");
@@ -94,7 +97,7 @@ export function ManualChordsSection({
     setError(null);
     try {
       const transposed = applyTransposition(data, transpose);
-      const pdf = await generatePdfBlob({ ...transposed, melodies: melodies.map((m) => transposeMelody(m, transpose)) });
+      const pdf = await generatePdfBlob({ ...transposed, diagramScale, melodies: melodies.map((m) => transposeMelody(m, transpose)) });
       const blob = await embedSongInPdf(pdf, songData);
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
@@ -169,6 +172,8 @@ export function ManualChordsSection({
           data={data}
           transpose={transpose}
           onTransposeChange={onTransposeChange}
+          diagramScale={diagramScale}
+          onDiagramScaleChange={onDiagramScaleChange}
           onTitleChange={setTitle}
           onSubtitleChange={setSubtitle}
           onSectionChange={updateSection}
