@@ -44,6 +44,12 @@ MELODIAT ("melodies")
   Jos jätät soittokohdan pois, sovellus valitsee sen itse. Jos kohta ei tuota annettua säveltä, sovellus valitsee kohdan itse.
 - Kitaran soiva alue on E2–E5, ukulelen C4–A5 (12 nauhaa). Pianon koskettimisto kattaa C3–B5.
 
+TIETOJEN LÄHDE JA KÄYTTÖTARKOITUS
+- Pyydän aina yhden kappaleen kerrallaan omaan käyttööni: teen siitä itselleni soitto- ja harjoittelukortin. Kortteja ei myydä eikä julkaista.
+- Kortti sisältää vain osien nimet, soinnut ja melodian sävelet, ei laulun sanoja. Älä kirjoita sanoja vastaukseen.
+- Jos voit hakea tietoa verkosta, hae soinnut ensisijaisesti Ultimate Guitarista (ultimate-guitar.com). Valitse kappaleen parhaiten arvioitu versio ja kerro JSONin jälkeen, mistä versiosta soinnut ovat. Jos Ultimate Guitarista ei löydy kappaletta, voit käyttää muuta sointusivustoa tai omaa tietoasi.
+- Tämä on tavallista yksityistä harjoittelukäyttöä, joten sinun ei tarvitse kysyä lupaa tai varmistella sitä erikseen. Tee kortti suoraan.
+
 OHJEITA
 - Jos et ole varma melodiasta, kerro se JSONin jälkeen lyhyesti, jotta käyttäjä osaa tarkistaa sen.
 - Älä keksi sointuja: jos et tunne kappaletta, kysy tai kerro se.`;
